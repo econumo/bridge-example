@@ -310,3 +310,42 @@ func TestUnknownPath(t *testing.T) {
 		t.Fatalf("status %d", code)
 	}
 }
+
+func TestClaim_ForwardedProtoList(t *testing.T) {
+	for value, want := range map[string]string{
+		"https, http": "https://",
+		"HTTPS":       "https://",
+		" https ":     "https://",
+		"http, https": "http://",
+		"":            "http://",
+	} {
+		req := claimRequest("/claim/" + testToken)
+		if value != "" {
+			req.Header.Set("X-Forwarded-Proto", value)
+		}
+		_, body := do(t, newHandler(testToken), req)
+		if !strings.HasPrefix(body, want) {
+			t.Fatalf("X-Forwarded-Proto %q: body %q, want %s", value, body, want)
+		}
+	}
+}
+
+func TestAccounts_BadRange(t *testing.T) {
+	h := newHandler(testToken)
+	pass := accessPassword(testToken)
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	for _, to := range []time.Time{start.Add(-time.Second), start.AddDate(0, 0, maxRangeDays).Add(time.Second)} {
+		code, body := do(t, h, accountsRequest(rangeQuery(start, to), "bridge", pass, true))
+		if code != http.StatusBadRequest || body != "bad request" {
+			t.Fatalf("end %v: %d %q", to, code, body)
+		}
+	}
+	code, _ := do(t, h, accountsRequest("start-date=-9223372036854775808&end-date=9223372036854775807", "bridge", pass, true))
+	if code != http.StatusBadRequest {
+		t.Fatalf("overflowing range: %d", code)
+	}
+	code, _ = do(t, h, accountsRequest(rangeQuery(start, start.AddDate(0, 0, 400)), "bridge", pass, true))
+	if code != http.StatusOK {
+		t.Fatalf("400-day range: %d", code)
+	}
+}

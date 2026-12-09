@@ -40,6 +40,11 @@ The code is small on purpose: one Go package, the standard library only, about 3
    The part before `=` is the name people see. The part after is the address Econumo uses
    to reach the bridge. You can list up to 10 bridges, separated by commas.
 
+   `localhost` works only when Econumo runs on the same machine and not in Docker. Inside a
+   container, `localhost` is the container itself. If Econumo runs in Docker, use an
+   address its container can reach, such as the bridge's service name on a shared Compose
+   network. See [With Docker Compose](#with-docker-compose).
+
 4. In Econumo, open Settings. A row named "Example" is under SimpleFIN. Open it and paste
    the token from step 1. The rest works as it does for SimpleFIN.
 
@@ -49,7 +54,9 @@ The code is small on purpose: one Go package, the standard library only, about 3
 the bridge at `http://bridge:8192`.
 
 Bridges need an Econumo version that supports `ECONUMO_IMPORT_BRIDGES`. No published
-release has it yet, so build an image from Econumo's source and name it in `ECONUMO_IMAGE`:
+release has it yet, so build an image from Econumo source that supports it and name it in
+`ECONUMO_IMAGE`. The commands below build the default branch; check out a branch or tag
+that has `ECONUMO_IMPORT_BRIDGES` if the default branch does not have it yet:
 
 ```sh
 git clone https://github.com/econumo/econumo
@@ -107,7 +114,9 @@ A bridge answers two requests. This is all Econumo sends.
 password.
 
 - `balances-only=1` asks for the account list without transactions.
-- Otherwise `start-date` and `end-date` are Unix seconds. The end is exclusive.
+- Otherwise `start-date` and `end-date` are Unix seconds. The end is exclusive. Econumo
+  asks for at most 400 days at a time. This bridge answers 400 when the end is before the
+  start or the span is over 500 days.
 - A wrong user or password gets 403 (401 works too). Econumo asks the user to reconnect.
 - Any other error status means "temporarily unavailable".
 - Econumo never follows a redirect.

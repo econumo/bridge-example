@@ -1,10 +1,12 @@
 # Econumo with the example bridge next to it.
 #
-#   BRIDGE_TOKEN=$(openssl rand -hex 32) ECONUMO_IMAGE=... \
-#     docker compose -f compose.example.yml up -d --build
+#   export ECONUMO_IMAGE=<an Econumo image that supports import bridges>
+#   export BRIDGE_TOKEN=$(openssl rand -hex 32)
+#   docker compose -f compose.example.yml up -d --build
+#   echo "$BRIDGE_TOKEN"
 #
 # Then open http://localhost:8181, go to Settings, open "Example" and paste the
-# same BRIDGE_TOKEN.
+# printed token. The README's "With Docker Compose" section has the details.
 services:
   econumo:
     # Bridges need an Econumo release that contains ECONUMO_IMPORT_BRIDGES. No

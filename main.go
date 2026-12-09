@@ -15,10 +15,15 @@ import (
 	"os"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 )
 
 const accessUser = "bridge"
+
+// Econumo asks for at most 400 days at a time; the cap only stops a request
+// that would make the connector page through years of history.
+const maxRangeDays = 500
 
 type settings struct{ token, port string }
 
@@ -63,7 +68,9 @@ func newHandler(token string) http.Handler {
 			return
 		}
 		scheme := "http"
-		if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+		// A chain of proxies sends a list; the first value is the client's.
+		proto, _, _ := strings.Cut(r.Header.Get("X-Forwarded-Proto"), ",")
+		if r.TLS != nil || strings.EqualFold(strings.TrimSpace(proto), "https") {
 			scheme = "https"
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -112,7 +119,8 @@ func serveAccounts(w http.ResponseWriter, r *http.Request) {
 	if !balancesOnly {
 		start, err1 := strconv.ParseInt(q.Get("start-date"), 10, 64)
 		end, err2 := strconv.ParseInt(q.Get("end-date"), 10, 64)
-		if err1 != nil || err2 != nil {
+		// start >= 0 keeps end-start from overflowing.
+		if err1 != nil || err2 != nil || start < 0 || end < start || end-start > maxRangeDays*24*60*60 {
 			fail(w, http.StatusBadRequest, "bad request")
 			return
 		}
