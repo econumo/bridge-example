@@ -10,8 +10,8 @@ small service you run yourself that speaks the same protocol for another bank. E
 to it exactly as it talks to SimpleFIN.
 
 This repository is a working bridge for a made-up bank, "Example Bank". Checking gets one
-transaction a day and Savings one a month, each posted at 12:00 UTC and shown only once that
-time has passed, so a row never changes after Econumo has seen it. Use it to try the setup,
+transaction a day and Savings one a month, each booked at 12:00 UTC. Before that time the
+day's row is a pending hold (sent when Econumo asks for holds); a booked row never changes. Use it to try the setup,
 then replace the fake bank with a real one.
 
 The code is small on purpose: one Go package, the standard library only, about 300 lines.
@@ -77,10 +77,12 @@ The plain `docker build -t bridge-example .` builds the bridge image on its own.
 
 Copy this repository. Replace `connector.go` and keep `main.go`.
 
-`connector.go` has two functions:
+`connector.go` has three functions:
 
 - `ListAccounts` returns the accounts the bank shows.
-- `ListTransactions` returns one account's transactions between two moments.
+- `ListTransactions` returns one account's booked transactions between two moments.
+- `ListPending` returns the account's holds: purchases the bank shows but has not booked.
+  Return nothing if the bank has no such data.
 
 `main.go` does the rest: the token check, the protocol, and the JSON. Nothing in it knows
 about a bank.

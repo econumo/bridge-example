@@ -180,6 +180,7 @@ type wireDoc struct {
 		Transactions []struct {
 			ID          string `json:"id"`
 			Posted      int64  `json:"posted"`
+			Transacted  int64  `json:"transacted_at"`
 			Amount      string `json:"amount"`
 			Description string `json:"description"`
 			Payee       string `json:"payee"`
@@ -347,5 +348,51 @@ func TestAccounts_BadRange(t *testing.T) {
 	code, _ = do(t, h, accountsRequest(rangeQuery(start, start.AddDate(0, 0, 400)), "bridge", pass, true))
 	if code != http.StatusOK {
 		t.Fatalf("400-day range: %d", code)
+	}
+}
+
+func TestAccounts_HoldsOnlyWhenAsked(t *testing.T) {
+	defer func(saved func() time.Time) { now = saved }(now)
+	morning := time.Date(2026, 3, 2, 9, 0, 0, 0, time.UTC)
+	query := "start-date=" + strconv.FormatInt(morning.AddDate(0, 0, -3).Unix(), 10) + "&end-date=" + strconv.FormatInt(morning.AddDate(0, 0, 1).Unix(), 10)
+	holds := func(q string) (pending, booked []string) {
+		for _, tx := range fetch(t, q).Accounts[0].Transactions {
+			if tx.Pending {
+				if tx.Posted != 0 || tx.Transacted <= 0 {
+					t.Fatalf("hold %s: posted %d, transacted_at %d", tx.ID, tx.Posted, tx.Transacted)
+				}
+				pending = append(pending, tx.ID)
+			} else {
+				booked = append(booked, tx.ID)
+			}
+		}
+		return
+	}
+
+	now = func() time.Time { return morning }
+	if pending, _ := holds(query); len(pending) != 0 {
+		t.Fatalf("holds without pending=1: %v", pending)
+	}
+	pending, booked := holds(query + "&pending=1")
+	if len(pending) != 1 || pending[0] != "checking-20260302" {
+		t.Fatalf("morning holds = %v", pending)
+	}
+	for _, id := range booked {
+		if id == pending[0] {
+			t.Fatalf("%s is both a hold and booked", id)
+		}
+	}
+
+	now = func() time.Time { return morning.Add(4 * time.Hour) }
+	pending, booked = holds(query + "&pending=1")
+	if len(pending) != 0 {
+		t.Fatalf("holds after noon: %v", pending)
+	}
+	settled := false
+	for _, id := range booked {
+		settled = settled || id == "checking-20260302"
+	}
+	if !settled {
+		t.Fatal("the hold did not settle under the same id")
 	}
 }

@@ -12,6 +12,10 @@ package main
 //     asks from the user's local midnight, which is rarely a UTC midnight.
 //     Transaction ids must stay the same between calls, carry no surrounding
 //     spaces, and be unique within the account.
+//   - ListPending returns the account's holds: purchases the bank shows but
+//     has not booked yet. Econumo shows them as "pending at bank" and counts
+//     them nowhere. A hold's id may differ from the booked row's. Return nil
+//     if the bank has no such data.
 //   - Read the bank's own settings (an API token, say) from environment
 //     variables. Never put a secret in a returned error: main.go keeps errors
 //     out of responses, but your logs may not.
@@ -28,7 +32,8 @@ type Account struct {
 }
 
 type Transaction struct {
-	ID                 string
+	ID string
+	// Posted is when the bank booked the row; for a hold, when it was made.
 	Posted             time.Time
 	Amount             string // signed decimal, negative = money out
 	Payee, Description string
@@ -54,6 +59,33 @@ var checkingRows = [5]struct{ amount, payee, description string }{
 	{"2450.00", "Acme Corp", "Salary"},
 }
 
+func rowFor(accountID string, day time.Time) (Transaction, bool) {
+	if accountID == "checking" {
+		row := checkingRows[day.YearDay()%len(checkingRows)]
+		return Transaction{ID: "checking-" + day.Format("20060102"), Amount: row.amount, Payee: row.payee, Description: row.description}, true
+	}
+	if day.Day() != 1 {
+		return Transaction{}, false
+	}
+	return Transaction{ID: "savings-" + day.Format("20060102"), Amount: "100.00", Payee: "Transfer", Description: "Monthly saving"}, true
+}
+
+// ListPending returns today's row as a hold until its noon UTC, when
+// ListTransactions starts returning it as booked.
+func ListPending(ctx context.Context, accountID string) ([]Transaction, error) {
+	if accountID != "checking" && accountID != "savings" {
+		return nil, fmt.Errorf("list pending: %w", errUnknownAccount)
+	}
+	current := now().UTC()
+	day := time.Date(current.Year(), current.Month(), current.Day(), 0, 0, 0, 0, time.UTC)
+	tx, ok := rowFor(accountID, day)
+	if !ok || !current.Before(day.Add(12*time.Hour)) {
+		return nil, nil
+	}
+	tx.Posted = day
+	return []Transaction{tx}, nil
+}
+
 // ListTransactions makes one candidate row per UTC day the range touches and
 // keeps the rows inside [from, to), so the answer depends only on the bounds
 // and the clock. A row appears only once its noon UTC has passed, so a row
@@ -71,28 +103,11 @@ func ListTransactions(ctx context.Context, accountID string, from, to time.Time)
 		if posted.After(current) {
 			break
 		}
-		var tx Transaction
-		if accountID == "checking" {
-			row := checkingRows[day.YearDay()%len(checkingRows)]
-			tx = Transaction{
-				ID:          "checking-" + day.Format("20060102"),
-				Posted:      posted,
-				Amount:      row.amount,
-				Payee:       row.payee,
-				Description: row.description,
-			}
-		} else {
-			if day.Day() != 1 {
-				continue
-			}
-			tx = Transaction{
-				ID:          "savings-" + day.Format("20060102"),
-				Posted:      posted,
-				Amount:      "100.00",
-				Payee:       "Transfer",
-				Description: "Monthly saving",
-			}
+		tx, ok := rowFor(accountID, day)
+		if !ok {
+			continue
 		}
+		tx.Posted = posted
 		if !posted.Before(from) && posted.Before(to) {
 			out = append(out, tx)
 		}

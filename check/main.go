@@ -277,6 +277,45 @@ func (c *checker) transactions(access *url.URL) {
 
 	_, ok, why = c.ranged(access, end.Add(-400*24*time.Hour), end)
 	c.report(ok, "a 400-day range is answered", why)
+	c.pending(access)
+}
+
+// Econumo adds pending=1 to every transaction request it sends to a bridge,
+// so a bridge with no holds to report must still answer it.
+func (c *checker) pending(access *url.URL) {
+	now := time.Now().Truncate(time.Second)
+	q := url.Values{"pending": {"1"}}
+	q.Set("start-date", strconv.FormatInt(now.Add(-3*24*time.Hour).Unix(), 10))
+	q.Set("end-date", strconv.FormatInt(now.Add(24*time.Hour).Unix(), 10))
+	doc, ok, why := c.accounts(access, q)
+	if !c.report(ok, "a request with pending=1 is answered", why) {
+		return
+	}
+	problem := ""
+	for _, a := range doc.Accounts {
+		booked, holds := map[string]bool{}, map[string]bool{}
+		for _, t := range a.Transactions {
+			if !t.Pending {
+				booked[t.ID] = true
+				continue
+			}
+			switch {
+			case t.ID == "" || t.ID != strings.TrimSpace(t.ID):
+				problem = "account " + a.ID + " has a hold whose id is empty or has surrounding spaces"
+			case holds[t.ID]:
+				problem = "account " + a.ID + " repeats hold id " + t.ID
+			case !decimal.MatchString(t.Amount):
+				problem = "hold " + t.ID + " has an amount that is not a signed decimal string"
+			}
+			holds[t.ID] = true
+		}
+		for id := range holds {
+			if booked[id] {
+				problem = "transaction " + id + " is both pending and booked in one answer"
+			}
+		}
+	}
+	c.report(problem == "", "holds have an id and an amount and are not also booked", problem)
 }
 
 func main() {

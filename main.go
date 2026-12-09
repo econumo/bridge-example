@@ -90,6 +90,7 @@ func newHandler(token string) http.Handler {
 type wireTransaction struct {
 	ID          string `json:"id"`
 	Posted      int64  `json:"posted"`
+	Transacted  int64  `json:"transacted_at,omitempty"`
 	Amount      string `json:"amount"`
 	Description string `json:"description"`
 	Payee       string `json:"payee"`
@@ -146,6 +147,20 @@ func serveAccounts(w http.ResponseWriter, r *http.Request) {
 				wa.Transactions = append(wa.Transactions, wireTransaction{
 					ID: t.ID, Posted: t.Posted.Unix(), Amount: t.Amount, Description: t.Description, Payee: t.Payee,
 				})
+			}
+			// Holds are sent only when asked for, and are not cut to the
+			// range: they are what the bank shows now.
+			if q.Get("pending") == "1" {
+				holds, err := ListPending(r.Context(), a.ID)
+				if err != nil {
+					connectorFailed(w, err)
+					return
+				}
+				for _, t := range holds {
+					wa.Transactions = append(wa.Transactions, wireTransaction{
+						ID: t.ID, Transacted: t.Posted.Unix(), Amount: t.Amount, Description: t.Description, Payee: t.Payee, Pending: true,
+					})
+				}
 			}
 		}
 		doc.Accounts = append(doc.Accounts, wa)

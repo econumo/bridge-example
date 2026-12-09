@@ -46,9 +46,14 @@ Query parameters:
 
 - `balances-only=1`: answer the account list with no transactions.
 - otherwise `start-date` and `end-date`, both Unix seconds. Return every booked transaction
-  with `start-date <= posted < end-date` and nothing else. The end is exclusive. Filter by
+  with `start-date <= posted < end-date` and no other booked transaction. The end is exclusive. Filter by
   the timestamp, not by the day: Econumo asks from the user's local midnight, which is
   rarely midnight in UTC.
+
+- `pending=1`: Econumo adds it to every transaction request. **A bridge must accept it.**
+  A bridge that can see the bank's holds (purchases shown but not booked yet) adds them to
+  `transactions` with `"pending": true`; a bridge that cannot ignores the parameter. See
+  [Pending rows](#pending-rows).
 
 Econumo asks for at most 400 days at a time. A bridge may answer 400 to a malformed or much
 longer range.
@@ -100,7 +105,26 @@ A 200 answer is JSON:
 | `posted` | Unix seconds, a whole number. |
 | `amount` | Signed decimal string. Negative is money out. |
 | `description`, `payee` | Free text. Either may be empty. |
-| `pending` | Econumo skips rows with `true`. Return a row as booked only when it will no longer change. |
+| `pending` | `true` marks a hold; see [Pending rows](#pending-rows). Return a row as booked only when it will no longer change. |
+
+## Pending rows
+
+Optional. Econumo shows them on the account as "Pending at bank" so the user sees that sync
+works; it counts them nowhere and imports the purchase when the bank books it.
+
+```json
+{ "id": "hold-8841", "posted": 0, "transacted_at": 1772352000, "amount": "-4.50",
+  "description": "Card payment", "payee": "Corner Coffee", "pending": true }
+```
+
+- Return them only when the request has `pending=1`.
+- Return the holds the bank shows **now**, whatever the date range. Econumo treats the
+  answer as the full list: a hold you stop returning disappears from Econumo.
+- `posted` may be 0. `transacted_at` (Unix seconds) is when the purchase was made, if known.
+- The id may differ from the booked row's id, and the amount may change. Econumo does not
+  pair them.
+- Never return the same id as both pending and booked in one answer.
+- Econumo keeps at most 200 holds per account.
 
 ## Rules
 
