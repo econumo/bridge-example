@@ -93,10 +93,11 @@ func TestListTransactions_NeverInTheFuture(t *testing.T) {
 	from := time.Date(2026, 2, 28, 5, 0, 0, 0, time.UTC)
 	to := time.Date(2026, 3, 10, 5, 0, 0, 0, time.UTC)
 	cases := []struct {
-		clock, wantToday time.Time
+		clock     time.Time
+		wantToday bool
 	}{
-		{time.Date(2026, 3, 1, 9, 30, 15, 0, time.UTC), time.Date(2026, 3, 1, 9, 30, 15, 0, time.UTC)},
-		{time.Date(2026, 3, 1, 15, 0, 0, 0, time.UTC), time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)},
+		{time.Date(2026, 3, 1, 9, 30, 15, 0, time.UTC), false},
+		{time.Date(2026, 3, 1, 15, 0, 0, 0, time.UTC), true},
 	}
 	for _, c := range cases {
 		now = func() time.Time { return c.clock }
@@ -113,13 +114,13 @@ func TestListTransactions_NeverInTheFuture(t *testing.T) {
 				}
 				if tx.ID == today {
 					found = true
-					if !tx.Posted.Equal(c.wantToday) {
-						t.Fatalf("clock %v: %s posted %v, want %v", c.clock, tx.ID, tx.Posted, c.wantToday)
+					if want := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC); !tx.Posted.Equal(want) {
+						t.Fatalf("clock %v: %s posted %v, want %v", c.clock, tx.ID, tx.Posted, want)
 					}
 				}
 			}
-			if !found {
-				t.Fatalf("clock %v: %s missing", c.clock, today)
+			if found != c.wantToday {
+				t.Fatalf("clock %v: %s present = %v, want %v", c.clock, today, found, c.wantToday)
 			}
 		}
 	}

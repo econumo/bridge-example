@@ -10,8 +10,9 @@ small service you run yourself that speaks the same protocol for another bank. E
 to it exactly as it talks to SimpleFIN.
 
 This repository is a working bridge for a made-up bank, "Example Bank". Checking gets one
-transaction a day and Savings one a month, never later than the current time. Use it to try
-the setup, then replace the fake bank with a real one.
+transaction a day and Savings one a month, each posted at 12:00 UTC and shown only once that
+time has passed, so a row never changes after Econumo has seen it. Use it to try the setup,
+then replace the fake bank with a real one.
 
 The code is small on purpose: one Go package, the standard library only, about 300 lines.
 

@@ -56,20 +56,20 @@ var checkingRows = [5]struct{ amount, payee, description string }{
 
 // ListTransactions makes one candidate row per UTC day the range touches and
 // keeps the rows inside [from, to), so the answer depends only on the bounds
-// and the clock. A row is never later than now: today's row is posted at noon
-// UTC or now, whichever is earlier, and later days have none.
+// and the clock. A row appears only once its noon UTC has passed, so a row
+// never changes after it is returned and is never in the future.
 func ListTransactions(ctx context.Context, accountID string, from, to time.Time) ([]Transaction, error) {
 	if accountID != "checking" && accountID != "savings" {
 		return nil, fmt.Errorf("list transactions: %w", errUnknownAccount)
 	}
 	from, to = from.UTC(), to.UTC()
-	current := now().UTC().Truncate(time.Second)
+	current := now()
 	var out []Transaction
 	day := time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, time.UTC)
-	for ; day.Before(to) && !day.After(current); day = day.AddDate(0, 0, 1) {
+	for ; day.Before(to); day = day.AddDate(0, 0, 1) {
 		posted := day.Add(12 * time.Hour)
 		if posted.After(current) {
-			posted = current
+			break
 		}
 		var tx Transaction
 		if accountID == "checking" {
