@@ -87,3 +87,40 @@ func TestListAccounts_IDsAreClean(t *testing.T) {
 		seen[key] = true
 	}
 }
+
+func TestListTransactions_NeverInTheFuture(t *testing.T) {
+	defer func(saved func() time.Time) { now = saved }(now)
+	from := time.Date(2026, 2, 28, 5, 0, 0, 0, time.UTC)
+	to := time.Date(2026, 3, 10, 5, 0, 0, 0, time.UTC)
+	cases := []struct {
+		clock, wantToday time.Time
+	}{
+		{time.Date(2026, 3, 1, 9, 30, 15, 0, time.UTC), time.Date(2026, 3, 1, 9, 30, 15, 0, time.UTC)},
+		{time.Date(2026, 3, 1, 15, 0, 0, 0, time.UTC), time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)},
+	}
+	for _, c := range cases {
+		now = func() time.Time { return c.clock }
+		for _, id := range []string{"checking", "savings"} {
+			rows, err := ListTransactions(context.Background(), id, from, to)
+			if err != nil {
+				t.Fatal(err)
+			}
+			today := id + "-20260301"
+			found := false
+			for _, tx := range rows {
+				if tx.Posted.After(c.clock) {
+					t.Fatalf("clock %v: %s posted %v in the future", c.clock, tx.ID, tx.Posted)
+				}
+				if tx.ID == today {
+					found = true
+					if !tx.Posted.Equal(c.wantToday) {
+						t.Fatalf("clock %v: %s posted %v, want %v", c.clock, tx.ID, tx.Posted, c.wantToday)
+					}
+				}
+			}
+			if !found {
+				t.Fatalf("clock %v: %s missing", c.clock, today)
+			}
+		}
+	}
+}

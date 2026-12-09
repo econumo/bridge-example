@@ -9,9 +9,9 @@ Econumo can import transactions from [SimpleFIN](https://www.simplefin.org/). A 
 small service you run yourself that speaks the same protocol for another bank. Econumo talks
 to it exactly as it talks to SimpleFIN.
 
-This repository is a working bridge for a made-up bank, "Example Bank". It has two accounts
-and a few transactions a day. Use it to try the setup, then replace the fake bank with a
-real one.
+This repository is a working bridge for a made-up bank, "Example Bank". Checking gets one
+transaction a day and Savings one a month, never later than the current time. Use it to try
+the setup, then replace the fake bank with a real one.
 
 The code is small on purpose: one Go package, the standard library only, about 300 lines.
 

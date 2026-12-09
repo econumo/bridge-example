@@ -36,6 +36,9 @@ type Transaction struct {
 
 var errUnknownAccount = errors.New("unknown account")
 
+// now is a variable so tests can set the clock.
+var now = time.Now
+
 func ListAccounts(ctx context.Context) ([]Account, error) {
 	return []Account{
 		{ID: "checking", Name: "Checking", Currency: "USD", Balance: "1520.37", Org: "Example Bank"},
@@ -52,16 +55,22 @@ var checkingRows = [5]struct{ amount, payee, description string }{
 }
 
 // ListTransactions makes one candidate row per UTC day the range touches and
-// keeps the rows inside [from, to), so the answer depends only on the bounds.
+// keeps the rows inside [from, to), so the answer depends only on the bounds
+// and the clock. A row is never later than now: today's row is posted at noon
+// UTC or now, whichever is earlier, and later days have none.
 func ListTransactions(ctx context.Context, accountID string, from, to time.Time) ([]Transaction, error) {
 	if accountID != "checking" && accountID != "savings" {
 		return nil, fmt.Errorf("list transactions: %w", errUnknownAccount)
 	}
 	from, to = from.UTC(), to.UTC()
+	current := now().UTC().Truncate(time.Second)
 	var out []Transaction
 	day := time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, time.UTC)
-	for ; day.Before(to); day = day.AddDate(0, 0, 1) {
+	for ; day.Before(to) && !day.After(current); day = day.AddDate(0, 0, 1) {
 		posted := day.Add(12 * time.Hour)
+		if posted.After(current) {
+			posted = current
+		}
 		var tx Transaction
 		if accountID == "checking" {
 			row := checkingRows[day.YearDay()%len(checkingRows)]
