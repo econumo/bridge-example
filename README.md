@@ -175,6 +175,7 @@ This works as written, because the token rule leaves nothing to escape.
   the bridge on a private network or put it behind HTTPS.
 - If a proxy in front of the bridge handles HTTPS, it must send `X-Forwarded-Proto: https`.
   Otherwise the bridge hands out an `http://` access URL and Econumo refuses it.
+  It must also pass the original `Host` header, because the access URL is built from it.
 - A second person's bank is a second bridge instance, with its own token and its own entry
   in `ECONUMO_IMPORT_BRIDGES`.
 
