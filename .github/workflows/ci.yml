@@ -14,3 +14,10 @@ jobs:
           go-version-file: go.mod
       - run: go vet ./...
       - run: go test ./...
+      - name: Check the example bridge against PROTOCOL.md
+        run: |
+          export BRIDGE_TOKEN=$(openssl rand -hex 32)
+          go build -o /tmp/bridge .
+          PORT=8192 /tmp/bridge &
+          sleep 2
+          go run ./check http://localhost:8192

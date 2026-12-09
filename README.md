@@ -97,74 +97,28 @@ Run the tests while you work:
 go vet ./... && go test ./...
 ```
 
-## Protocol rules
+## In another language
 
-A bridge answers two requests. This is all Econumo sends.
+A bridge does not have to be written in Go. [PROTOCOL.md](PROTOCOL.md) is the whole
+contract: two requests, one JSON answer and a short list of rules. Implement it in any
+language; `main.go` shows one way.
 
-**Claim.** `POST /claim/<token>` with an empty body.
+## Check your bridge
 
-- If the token matches `BRIDGE_TOKEN`, answer 200 with the access URL as plain text, for
-  example `http://bridge:<password>@bridge:8192`. The address is the one the request came
-  to. It must be on the same origin as the address in `ECONUMO_IMPORT_BRIDGES`, with a user
-  and a password, and with no query or fragment.
-- A wrong token gets 403. Econumo tells the user the token was rejected.
-- Any other error status means "temporarily unavailable".
-- The claim can be repeated. The password is derived from the token, so nothing is stored.
+`check/` tests a running bridge, in any language, against PROTOCOL.md and prints PASS or
+FAIL for each rule:
 
-**Accounts.** `GET /accounts` with Basic authentication built from the access URL's user and
-password.
-
-- `balances-only=1` asks for the account list without transactions.
-- Otherwise `start-date` and `end-date` are Unix seconds. The end is exclusive. Econumo
-  asks for at most 400 days at a time. This bridge answers 400 when the end is before the
-  start or the span is over 500 days.
-- A wrong user or password gets 403 (401 works too). Econumo asks the user to reconnect.
-- Any other error status means "temporarily unavailable".
-- Econumo never follows a redirect.
-
-The answer is JSON:
-
-```json
-{
-  "errors": [],
-  "accounts": [
-    {
-      "org": { "name": "Example Bank" },
-      "id": "checking",
-      "name": "Checking",
-      "currency": "USD",
-      "balance": "1520.37",
-      "transactions": [
-        {
-          "id": "checking-20260301",
-          "posted": 1772366400,
-          "amount": "-4.50",
-          "description": "Card payment",
-          "payee": "Corner Coffee",
-          "pending": false
-        }
-      ]
-    }
-  ]
-}
+```sh
+BRIDGE_TOKEN=<your token> go run ./check http://localhost:8192
 ```
 
-`amount` is a signed decimal string: negative is money out. Econumo skips rows with
-`"pending": true`. Strings in `errors` are shown to the user as warnings.
+Without a copy of this repository:
 
-Rules a bridge must follow:
+```sh
+BRIDGE_TOKEN=<your token> go run github.com/econumo/bridge-example/check@latest http://localhost:8192
+```
 
-- One bridge instance serves one person's bank feed.
-- Account ids never change. They have no leading, trailing or repeated spaces, and they are
-  unique ignoring case.
-- Transaction ids never change. They have no leading or trailing spaces, and they are
-  unique within their account.
-- Every transaction is inside the requested bounds.
-- Every response is under 16 MiB.
-- No response or error text contains a secret. The one exception is the access URL in the
-  claim answer.
-- `BRIDGE_TOKEN` is at least 32 characters, all from `A-Z a-z 0-9 . _ ~ -`. The bridge
-  refuses to start otherwise. These characters never need escaping in a URL.
+Using a coding agent? Point it at [AGENTS.md](AGENTS.md).
 
 ## A setup token for other SimpleFIN clients
 
@@ -195,7 +149,7 @@ Bridges people have written for real banks:
 
 - None yet.
 
-Wrote one? Open a pull request that adds a line here: the bank or service, the country, and
+Wrote one? Make sure the check passes, then open a pull request that adds a line here: the bank or service, the country, and
 a link to your repository.
 
 ## License
