@@ -151,7 +151,8 @@ The list of bridges people have written for real banks lives in
 [Econumo's README](https://github.com/econumo/econumo#community-bridges).
 Wrote one? Make sure the check passes, then
 [open an issue in econumo/econumo](https://github.com/econumo/econumo/issues/new?title=Community%20bridge%3A%20&body=Bank%20or%20service%3A%0ACountry%3A%0ARepository%3A%0A) with the bank or service,
-the country, and a link to your repository.
+the country, and a link to your repository. This repository is only an
+example to copy, so it doesn't take pull requests.
 
 ## License
 
