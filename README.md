@@ -147,12 +147,11 @@ This works as written, because the token rule leaves nothing to escape.
 
 ## Community bridges
 
-Bridges people have written for real banks:
-
-- None yet.
-
-Wrote one? Make sure the check passes, then open a pull request that adds a line here: the bank or service, the country, and
-a link to your repository.
+The list of bridges people have written for real banks lives in
+[Econumo's README](https://github.com/econumo/econumo#community-bridges).
+Wrote one? Make sure the check passes, then
+[open an issue in econumo/econumo](https://github.com/econumo/econumo/issues/new?title=Community%20bridge%3A%20&body=Bank%20or%20service%3A%0ACountry%3A%0ARepository%3A%0A) with the bank or service,
+the country, and a link to your repository.
 
 ## License
 
